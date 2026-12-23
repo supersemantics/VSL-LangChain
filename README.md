@@ -121,3 +121,7 @@ tests/
 ├── test_integration.py   real ToolCallRequest/ToolMessage, PreNode + Invariant, allow/deny/ungated paths
 └── test_sync.py          create_agent with invoke and ainvoke; next to a sync-only middleware
 ```
+
+## License
+
+Apache License 2.0. See [LICENSE](https://github.com/supersemantics/VSL-LangChain/blob/HEAD/LICENSE). Copyright Super Semantics.

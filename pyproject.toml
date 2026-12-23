@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vsl-langchain"
-version = "0.3.1"
+version = "0.3.2"
 description = "LangChain adapter for VSL (VERBA Specification Language) governance primitives -- implements vsl-core's VSLAdapter conformance contract via create_agent's AgentMiddleware.wrap_tool_call hook."
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     # vsl-core, published on PyPI as super-semantics-vsl (imported as vsl_core).
@@ -20,7 +20,7 @@ dependencies = [
 ]
 keywords = ["governance", "ai-safety", "guardrails", "langchain", "vsl", "verba"]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
     "Development Status :: 3 - Alpha",
