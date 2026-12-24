@@ -42,6 +42,7 @@ from typing import Any, Awaitable, Callable, Coroutine, Mapping
 from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from vsl_core.constructs import Invariant, PreNode
+from vsl_core import require_bool
 from vsl_core.conformance.protocol import CompiledGate
 from vsl_core.exceptions import AutomationDeniedException, InvariantViolation
 
@@ -87,7 +88,7 @@ class LangChainAdapter:
 
     def compile_invariant(self, invariant: Invariant) -> CompiledGate:
         async def gate(candidate_input: Any) -> None:
-            holds = await invariant.rule(candidate_input)
+            holds = require_bool(await invariant.rule(candidate_input), f"Invariant {invariant.name!r} rule")
             if not holds:
                 reason = f"Invariant '{invariant.name}' violated"
                 terminal_state_name = invariant.on_violation.name if invariant.on_violation is not None else None

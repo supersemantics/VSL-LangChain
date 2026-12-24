@@ -2,6 +2,14 @@
 
 What changed in each release, and why. Newest first.
 
+## 0.4.0 (not yet released): works with vsl-core 0.6
+
+**Before:** vsl-langchain read an Invariant rule's result by truthiness, so a rule that returned the text `"false"` passed. It required vsl-core `>=0.4,<0.6`.
+
+**After:** a rule must return a boolean, checked with vsl-core's own `require_bool`. NumPy's `True` and `False` count. Anything else raises `TypeError`, and the tool does not run. It requires vsl-core `>=0.6,<0.7`.
+
+**Upgrading:** a rule that returns `0`, `1`, `None` or text must return `True` or `False`. A Gamma threshold must be greater than 1.
+
 ## 0.3.2 (2026-12-23, tag `v0.3.2`): Apache License 2.0
 
 **Before:** the MIT License.

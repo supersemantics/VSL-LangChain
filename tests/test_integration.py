@@ -152,3 +152,16 @@ def test_compiling_gates_without_a_basis_warns_about_nothing():
         warnings.simplefilter("error")
         LangChainAdapter().compile_invariant(Invariant(name="i", description="d", rule=_refund_amount_ok))
         LangChainAdapter().compile_pre_node(PreNode(name="p", description="d", monitor=_under_hard_cap))
+
+
+@pytest.mark.parametrize("answer", ["false", 0, 1, None])
+async def test_a_rule_that_does_not_answer_true_or_false_never_runs_the_tool(answer):
+    async def rule(_):
+        return answer
+
+    calls: list[str] = []
+    gate = LangChainAdapter().compile_invariant(Invariant(name="cap", description="d", rule=rule))
+    with pytest.raises(TypeError, match="must return a bool"):
+        await VSLToolMiddleware({"send_refund": gate}).awrap_tool_call(
+            _make_request("send_refund", {"amount": 1.0}), await _handler_records_call(calls))
+    assert calls == []
