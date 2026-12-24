@@ -6,7 +6,7 @@ vsl-langgraph's test_integration.py.
 from typing import Any
 
 from langgraph.prebuilt.tool_node import ToolCallRequest
-from vsl_core.constructs import Invariant, PreNode
+from vsl_core.constructs import Invariant, PreNode, TerminalState
 from vsl_core.exceptions import InvariantViolation
 from vsl_core.metrics import GammaEstimate
 
@@ -126,14 +126,15 @@ async def test_ledger_shows_the_gate_held_before_the_tool(amount):
 
     async def rule(candidate_input: Any) -> bool:
         allowed = candidate_input["args"]["amount"] <= _HARD_CAP
-        ledger.write_gate_decision(identity_key="refund-agent", primitive_name="refund-cap",
+        ledger.write_gate_decision(identity_key="refund-agent", instance_id="run-1", primitive_name="refund-cap",
                                    allowed=allowed, decision_id="d1")
         return allowed
 
     calls: list[str] = []
 
     async def handler(request: ToolCallRequest):
-        ledger.write_action(identity_key="refund-agent", action_name="send_refund", decision_id="d1")
+        ledger.write_action(identity_key="refund-agent", instance_id="run-1",
+                            action_name="send_refund", decision_id="d1")
         calls.append(request.tool_call["name"])
         return "executed send_refund"
 
@@ -143,6 +144,36 @@ async def test_ledger_shows_the_gate_held_before_the_tool(amount):
 
     assert (calls == ["send_refund"]) is (amount <= _HARD_CAP)
     assert ledger.enforcement("d1") == Enforcement.BEFORE_ACTION
+
+
+async def test_invariant_violation_preserves_terminal_state_metadata():
+    async def rule(_candidate):
+        return False
+
+    terminal = TerminalState(name="halted", description="Requires review")
+    gate = LangChainAdapter().compile_invariant(
+        Invariant(name="refund-cap", description="d", rule=rule, on_violation=terminal)
+    )
+    with pytest.raises(InvariantViolation) as raised:
+        await gate({})
+    assert raised.value.invariant_name == "refund-cap"
+    assert raised.value.terminal_state_name == "halted"
+
+
+async def test_invalid_gamma_sufficiency_does_not_run_handler():
+    class InvalidEstimate(GammaEstimate):
+        def sufficient(self, threshold=1.1):
+            return "yes"
+
+    async def monitor(_candidate):
+        return InvalidEstimate(gamma_hat=2.0)
+
+    calls: list[str] = []
+    gate = LangChainAdapter().compile_pre_node(PreNode(name="budget", description="d", monitor=monitor))
+    middleware = VSLToolMiddleware({"send_refund": gate})
+    with pytest.raises(TypeError, match="Gamma sufficiency must return a bool"):
+        await middleware.awrap_tool_call(_make_request("send_refund", {}), await _handler_records_call(calls))
+    assert calls == []
 
 
 def test_compiling_gates_without_a_basis_warns_about_nothing():

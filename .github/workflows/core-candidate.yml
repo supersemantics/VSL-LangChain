@@ -1,0 +1,33 @@
+name: Core candidate compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: adapter
+      - uses: actions/checkout@v4
+        with:
+          repository: supersemantics/VSL-Core
+          ref: 1511d719c566736150ca008dcb437249256c6090
+          path: core
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e "./adapter[dev]"
+      - run: python -m pip install --no-deps --force-reinstall -e ./core
+      - name: Verify candidate checkout and imported distribution
+        run: |
+          test "$(git -C core rev-parse HEAD)" = "1511d719c566736150ca008dcb437249256c6090"
+          python -c "import importlib.metadata as m, pathlib, vsl_core; p = pathlib.Path(vsl_core.__file__).resolve(); root = pathlib.Path('core/src').resolve(); print('vsl_core:', p, 'distribution:', m.version('super-semantics-vsl')); assert p.is_relative_to(root); assert m.version('super-semantics-vsl') == '0.5.0'"
+          python -m pip check
+      - run: python -m pytest -q adapter/tests

@@ -31,6 +31,28 @@ pip install vsl-langchain
 
 This installs vsl-core (`super-semantics-vsl`, imported as `vsl_core`) and LangChain with it.
 
+## Core PR #18 compatibility
+
+The adapter is tested against VSL-Core PR #18's head,
+`1511d719c566736150ca008dcb437249256c6090` (whose package metadata still
+reports `0.5.0`). The published dependency range has not changed; a normal
+install may still select the older PyPI package, not that commit.
+
+Invariant rules must return `True` or `False`, not truthy or falsy substitutes.
+Pre-node monitors must return a `GammaEstimate` with finite numeric `gamma_hat`
+and nonnegative, finite `delta_estimation_error`; the threshold must be finite
+and greater than 1. Invalid evaluations raise an error without executing the
+tool. Unlike a policy denial, they are not converted into an error
+`ToolMessage`: they propagate through LangChain, retaining their original
+exception and cause. Unexpected tool exceptions retain LangChain's normal
+handling. Fix existing rules and monitors that return invalid values.
+
+PR #18 changes derived cluster keys to the `cluster-v2-` format. This adapter
+does not configure cluster keys; downstream applications should recompute
+current configured keys from their constituents with the upgraded core, and
+retain the original keys in historical ledger entries rather than rewriting
+the audit chain.
+
 ## Quick taste
 
 ```python
@@ -99,7 +121,7 @@ A `PreNode`'s `Fallback` (`on_failure`, `delta_factor`, `max_retries`, `on_max_r
 
 Nothing in `VSLToolMiddleware` calls `VerbaLedger.write*` — a gate denial becomes an error `ToolMessage`, and that's it. If you want an audit trail of gate decisions, your own code (e.g. wrapping `VSLToolMiddleware` construction, or a separate middleware) has to call `ledger.write_monitor`/`ledger.write(LedgerEntryType.PRE_NODE, ...)`/`write_verification` explicitly, causally linked via `caused_by` — the same three entry types `vsl-core`'s own [building guide](https://github.com/supersemantics/VSL-Core/blob/main/docs/building-with-vsl-core.md#step-3-the-five-things-youll-actually-write) says to write around every gated call. Skip `PRE_NODE` and `VerbaLedger.audit()`'s `drift_flagged_monitor_has_pre_node` check fails on any denial — not a bug in `audit()`, just an incomplete write. An agent with no ledger calls anywhere produces real, working gating and zero audit trail — this package won't warn you, because from its point of view every gate did exactly what it was compiled to do.
 
-To record the tool call itself, call `ledger.write_action(identity_key=..., action_name=..., decision_id=...)` inside the tool, with the same `decision_id` as the gate's `write_gate_decision`. `ledger.enforcement(decision_id)` then reads `BEFORE_ACTION` when every gate decision came before the tool ran (or a denial stopped it), and `AFTER_ACTION` when the tool ran first.
+To record the tool call itself, call `ledger.write_action(identity_key=..., instance_id=..., action_name=..., decision_id=...)` inside the tool. Use the same `decision_id`, `identity_key`, and `instance_id` (including `None`) as the gate's `write_gate_decision`. With PR #18, a gate only covers an action in the same identity and instance; a decision from another instance does not authorize it. `ledger.enforcement(decision_id)` then reads `BEFORE_ACTION` when every relevant gate decision came before the tool ran (or a denial stopped it), and `AFTER_ACTION` when an action is not covered before it runs.
 
 Where those writes are kept is up to you: `VerbaLedger` accepts any `LedgerStore`, and vsl-core includes `InMemoryLedgerStore`, `JsonlLedgerStore` (a local append-only file) and an optional immudb store.
 
