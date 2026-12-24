@@ -31,6 +31,13 @@ pip install vsl-langchain
 
 This installs vsl-core (`super-semantics-vsl`, imported as `vsl_core`) and LangChain with it.
 
+## What a rule and a monitor must return
+
+This package needs vsl-core 0.6. An Invariant's rule must return `True` or `False` (NumPy's count
+too). A PreNode's monitor must return a `GammaEstimate`, and its threshold must be greater than 1.
+Anything else is an error: the tool does not run, and the error reaches your code instead of being
+turned into a denial `ToolMessage`.
+
 ## Quick taste
 
 ```python
@@ -99,7 +106,7 @@ A `PreNode`'s `Fallback` (`on_failure`, `delta_factor`, `max_retries`, `on_max_r
 
 Nothing in `VSLToolMiddleware` calls `VerbaLedger.write*` — a gate denial becomes an error `ToolMessage`, and that's it. If you want an audit trail of gate decisions, your own code (e.g. wrapping `VSLToolMiddleware` construction, or a separate middleware) has to call `ledger.write_monitor`/`ledger.write(LedgerEntryType.PRE_NODE, ...)`/`write_verification` explicitly, causally linked via `caused_by` — the same three entry types `vsl-core`'s own [building guide](https://github.com/supersemantics/VSL-Core/blob/main/docs/building-with-vsl-core.md#step-3-the-five-things-youll-actually-write) says to write around every gated call. Skip `PRE_NODE` and `VerbaLedger.audit()`'s `drift_flagged_monitor_has_pre_node` check fails on any denial — not a bug in `audit()`, just an incomplete write. An agent with no ledger calls anywhere produces real, working gating and zero audit trail — this package won't warn you, because from its point of view every gate did exactly what it was compiled to do.
 
-To record the tool call itself, call `ledger.write_action(identity_key=..., action_name=..., decision_id=...)` inside the tool, with the same `decision_id` as the gate's `write_gate_decision`. `ledger.enforcement(decision_id)` then reads `BEFORE_ACTION` when every gate decision came before the tool ran (or a denial stopped it), and `AFTER_ACTION` when the tool ran first.
+To record the tool call itself, call `ledger.write_action(identity_key=..., action_name=..., decision_id=...)` inside the tool. Use the same `decision_id` and `identity_key` as the gate's `write_gate_decision`. A gate only covers an action by the same agent. An agent that restarts keeps its identity, so its earlier check still counts. `ledger.enforcement(decision_id)` then reads `BEFORE_ACTION` when every relevant gate decision came before the tool ran (or a denial stopped it), and `AFTER_ACTION` when an action is not covered before it runs.
 
 Where those writes are kept is up to you: `VerbaLedger` accepts any `LedgerStore`, and vsl-core includes `InMemoryLedgerStore`, `JsonlLedgerStore` (a local append-only file) and an optional immudb store.
 

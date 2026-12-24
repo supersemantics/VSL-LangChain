@@ -13,10 +13,9 @@ short-circuit". This is the same F1 property vsl-langgraph's LangGraphAdapter
 relies on, just reached through create_agent's own sanctioned middleware
 hook instead of a hand-wrapped node function.
 
-The compiled gate itself is the same framework-agnostic async callable
-vsl-core's own PlainPythonReferenceAdapter produces -- LangChainAdapter's
-compile_pre_node/compile_invariant are intentionally near-identical to
-vsl-langgraph's LangGraphAdapter for that reason. What this package adds on
+The compiled gate is a framework-agnostic async callable shaped like
+vsl-core's own PlainPythonReferenceAdapter, with adapter-local validation
+for direct invariant rules and Gamma evaluations. What this package adds on
 top is VSLToolMiddleware: the tool-name-keyed wiring for create_agent's
 middleware list, and the ToolMessage-shaped denial response create_agent
 actually expects back from wrap_tool_call.
@@ -36,6 +35,7 @@ that API predates the middleware system this adapter depends on.
 from __future__ import annotations
 
 import asyncio
+import math
 import threading
 from typing import Any, Awaitable, Callable, Coroutine, Mapping
 
@@ -45,8 +45,14 @@ from vsl_core.constructs import Invariant, PreNode
 from vsl_core import require_bool
 from vsl_core.conformance.protocol import CompiledGate
 from vsl_core.exceptions import AutomationDeniedException, InvariantViolation
+from vsl_core.metrics import GammaEstimate
 
 DEFAULT_DENIAL_KEY = "vsl_denial"
+
+
+def _finite_number(value: Any, description: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{description} must be a finite number.")
 
 
 class _GateLoop:
@@ -78,7 +84,18 @@ class LangChainAdapter:
     def compile_pre_node(self, pre_node: PreNode) -> CompiledGate:
         async def gate(candidate_input: Any) -> None:
             estimate = await pre_node.monitor(candidate_input)
-            if not estimate.sufficient(pre_node.gamma_threshold):
+            if not isinstance(estimate, GammaEstimate):
+                raise TypeError(f"Pre-node '{pre_node.name}' monitor must return a GammaEstimate.")
+            if estimate.gamma_hat != math.inf:          # infinity is real: headroom with no limit
+                _finite_number(estimate.gamma_hat, "gamma_hat")
+            _finite_number(estimate.delta_estimation_error, "delta_estimation_error")
+            if estimate.delta_estimation_error < 0:
+                raise ValueError("delta_estimation_error must be nonnegative.")
+            _finite_number(pre_node.gamma_threshold, "Gamma threshold")
+            if pre_node.gamma_threshold <= 1:
+                raise ValueError("Gamma threshold must be greater than 1.")
+            sufficient = require_bool(estimate.sufficient(pre_node.gamma_threshold), "Gamma sufficiency")
+            if not sufficient:
                 raise AutomationDeniedException(
                     reason=f"Pre-node '{pre_node.name}' insufficient Gamma",
                     identity_key="vsl-langchain",
@@ -126,7 +143,8 @@ class VSLToolMiddleware(AgentMiddleware):
     itself never fires, since `handler` is never called. This mirrors
     gated_node's convention (denial becomes a state update, not a crash)
     adapted to what create_agent's tool-call loop actually expects back:
-    a ToolMessage, not a raised exception.
+    a ToolMessage, not a raised exception. Other evaluation errors propagate
+    without calling the handler.
     """
 
     def __init__(

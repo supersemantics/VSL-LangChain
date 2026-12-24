@@ -8,6 +8,8 @@ What changed in each release, and why. Newest first.
 
 **After:** a rule must return a boolean, checked with vsl-core's own `require_bool`. NumPy's `True` and `False` count. Anything else raises `TypeError`, and the tool does not run. It requires vsl-core `>=0.6,<0.7`.
 
+A PreNode's monitor must return a `GammaEstimate`; anything else is an error and the tool does not run.
+
 **Upgrading:** a rule that returns `0`, `1`, `None` or text must return `True` or `False`. A Gamma threshold must be greater than 1.
 
 ## 0.3.2 (2026-12-23, tag `v0.3.2`): Apache License 2.0
