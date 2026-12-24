@@ -2,7 +2,7 @@
 
 What changed in each release, and why. Newest first.
 
-## 0.4.0 (not yet released): works with vsl-core 0.6
+## 0.4.0 (2026-12-24, tag `v0.4.0`): works with vsl-core 0.6
 
 **Before:** vsl-langchain read an Invariant rule's result by truthiness, so a rule that returned the text `"false"` passed. It required vsl-core `>=0.4,<0.6`.
 
