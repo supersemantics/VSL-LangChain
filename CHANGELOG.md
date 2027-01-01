@@ -2,7 +2,7 @@
 
 What changed in each release, and why. Newest first.
 
-## 0.4.1: the guide covers Deep Agents
+## 0.4.1 (2027-01-01, tag `v0.4.1`): the guide covers Deep Agents
 
 **Before:** the guide didn't say that a deep agent's helper agents don't get the main agent's middleware. With `VSLToolMiddleware` on the main agent only, a tool call it would refuse can still run through the built-in `general-purpose` helper, which has the same tools.
 
