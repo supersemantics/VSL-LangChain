@@ -2,6 +2,14 @@
 
 What changed in each release, and why. Newest first.
 
+## 0.4.1: the guide covers Deep Agents
+
+**Before:** the guide didn't say that a deep agent's helper agents don't get the main agent's middleware. With `VSLToolMiddleware` on the main agent only, a tool call it would refuse can still run through the built-in `general-purpose` helper, which has the same tools.
+
+**After:** a "With Deep Agents" section shows how to give the helpers the gate too. The code is unchanged.
+
+**If you use `create_deep_agent`:** add the gate to each helper that has the tool.
+
 ## 0.4.0 (2026-12-24, tag `v0.4.0`): works with vsl-core 0.6
 
 **Before:** vsl-langchain read an Invariant rule's result by truthiness, so a rule that returned the text `"false"` passed. It required vsl-core `>=0.4,<0.6`.
