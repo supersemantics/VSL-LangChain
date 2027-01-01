@@ -68,6 +68,30 @@ agent = create_agent(
 )
 ```
 
+## With Deep Agents: give the helper agents the gate too
+
+An agent made with [`create_deep_agent`](https://docs.langchain.com/oss/python/deepagents/overview) can hand work to helper agents (subagents). **Helpers don't get the main agent's middleware.** Every deep agent has a built-in helper, `general-purpose`, with the same tools. So with a gate on the main agent only, a refund it would stop can still go out through the helper.
+
+Give the helper the gate as well:
+
+```python
+from deepagents import create_deep_agent
+from deepagents.middleware.subagents import GENERAL_PURPOSE_SUBAGENT
+
+middleware = VSLToolMiddleware(gates_by_tool_name={"send_refund": gate})
+
+agent = create_deep_agent(
+    model="anthropic:claude-sonnet-5",
+    tools=[send_refund, lookup_order],
+    middleware=[middleware],
+    subagents=[{**GENERAL_PURPOSE_SUBAGENT, "middleware": [middleware]}],  # replaces the built-in helper
+)
+```
+
+Do the same for each helper of your own that has the tool. A helper that lists no tools gets the main agent's, so it needs the gate too.
+
+Checked with `deepagents` 0.7.58.
+
 ## Sync and async agent runs
 
 `VSLToolMiddleware` implements both of LangChain's tool-call hooks, so it works however the agent is
